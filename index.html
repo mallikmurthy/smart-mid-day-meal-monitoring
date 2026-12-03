@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Mid-Day Meal Monitoring System</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #f1f5f9; color: #1e293b; }
+    .container { max-width: 1150px; margin: 0 auto; padding: 20px; }
+    
+    .login-wrapper { display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .card { background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 20px; }
+    .login-card { width: 100%; max-width: 400px; }
+    .role-tabs { display: flex; gap: 10px; margin-bottom: 15px; }
+    .role-tabs button { flex: 1; padding: 10px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; background: #e2e8f0; }
+    .role-tabs button.active-teacher { background: #2563eb; color: #fff; }
+    .role-tabs button.active-officer { background: #059669; color: #fff; }
+
+    input { width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #cbd5e1; border-radius: 6px; }
+    .btn { padding: 10px 18px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: #fff; background: #0f172a; }
+    .btn-blue { background: #2563eb; }
+    .btn-gray { background: #64748b; }
+
+    header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 16px 24px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+
+    .alert-box { background: #fef2f2; border-left: 5px solid #dc2626; padding: 16px; border-radius: 8px; margin-bottom: 20px; }
+    .alert-box h3 { margin: 0 0 8px 0; color: #991b1b; }
+    .alert-item { font-size: 14px; color: #7f1d1d; padding: 4px 0; border-bottom: 1px solid #fecaca; display: flex; justify-content: space-between; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #475569; }
+    .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 700; }
+    .pass { background: #d1fae5; color: #065f46; }
+    .warn { background: #fee2e2; color: #991b1b; }
+    .pending { background: #fef3c7; color: #92400e; }
+    img.meal-thumb { width: 80px; height: 55px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="loginScreen" class="login-wrapper">
+    <div class="card login-card">
+      <h2 style="margin-top:0">Smart Mid-Day Meal Portal</h2>
+      <div class="role-tabs">
+        <button type="button" id="tabTeacher" class="active-teacher" onclick="selectRole('teacher')">Teacher Login</button>
+        <button type="button" id="tabOfficer" onclick="selectRole('officer')">Higher Officer</button>
+      </div>
+      <form onsubmit="handleLogin(event)">
+        <input type="text" id="loginId" value="T01" placeholder="User ID (T01 or OFF01)" required>
+        <input type="password" id="loginPass" value="123" placeholder="Password (123)" required>
+        <p id="loginStatus" style="color:#dc2626; font-size:13px; font-weight:600;"></p>
+        <button type="submit" class="btn" style="width:100%">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN DASHBOARD -->
+  <div id="dashboardScreen" class="container hidden">
+    <header>
+      <div>
+        <h2 style="margin:0">PM-POSHAN Mid-Day Meal Monitoring</h2>
+        <small id="userLabel" style="color:#64748b"></small>
+      </div>
+      <button type="button" class="btn btn-gray" onclick="logout()">Logout</button>
+    </header>
+
+    <div id="alertsSection" class="alert-box hidden">
+      <h3>⚠️ Nutrition & Under-Eating Alerts (Students Below 70% Intake)</h3>
+      <div id="alertsList"></div>
+    </div>
+
+    <div id="teacherEntryCard" class="card hidden">
+      <h3 style="margin-top:0">1st of Month Student Growth & RFID Registration</h3>
+      <form onsubmit="saveStudent(event)">
+        <div class="form-grid">
+          <input type="text" id="sRfid" placeholder="RFID Card UID (e.g. A1B2C3D4)" required>
+          <input type="text" id="sName" placeholder="Student Full Name" required>
+          <input type="number" id="sAge" placeholder="Age (Years)" required>
+          <input type="number" step="0.1" id="sHeight" placeholder="Height (cm)" required>
+          <input type="number" step="0.1" id="sWeight" placeholder="Weight (kg)" required>
+        </div>
+        <button type="submit" class="btn btn-blue">Calculate Required Calories & Save</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Registered Students & Monthly Calorie Targets</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>RFID UID</th>
+            <th>Student Name</th>
+            <th>Age</th>
+            <th>Height / Weight</th>
+            <th>Measured Month</th>
+            <th>Required Meal Calories</th>
+            <th>Required Portion</th>
+          </tr>
+        </thead>
+        <tbody id="studentsTable"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0">Live Station 1 (Food Scan) & Station 2 (Consumption) Logs</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Food Photo</th>
+            <th>Student</th>
+            <th>Food Quality & Nutrition</th>
+            <th>Served</th>
+            <th>Leftover</th>
+            <th>Eaten %</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="logsTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let currentRole = 'teacher';
+    let currentUser = null;
+    let refreshTimer = null;
+
+    function selectRole(role) {
+      currentRole = role;
+      document.getElementById('tabTeacher').className = role === 'teacher' ? 'active-teacher' : '';
+      document.getElementById('tabOfficer').className = role === 'officer' ? 'active-officer' : '';
+      document.getElementById('loginId').value = role === 'teacher' ? 'T01' : 'OFF01';
+      document.getElementById('loginStatus').innerText = '';
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const statusEl = document.getElementById('loginStatus');
+      statusEl.style.color = '#2563eb';
+      statusEl.innerText = 'Connecting to server...';
+
+      if (window.location.protocol === 'file:') {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'ERROR: Do not double-click index.html! Open http://127.0.0.1:5000 in your browser.';
+        return;
+      }
+
+      const id = document.getElementById('loginId').value;
+      const password = document.getElementById('loginPass').value;
+
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id, password, role: currentRole })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          statusEl.innerText = '';
+          currentUser = data.user;
+          document.getElementById('loginScreen').classList.add('hidden');
+          document.getElementById('dashboardScreen').classList.remove('hidden');
+          document.getElementById('userLabel').innerText = `Logged in as: ${currentUser.name} (${currentUser.role.toUpperCase()})`;
+          
+          if (currentUser.role === 'teacher') {
+            document.getElementById('teacherEntryCard').classList.remove('hidden');
+          } else {
+            document.getElementById('teacherEntryCard').classList.add('hidden');
+          }
+          loadDashboard();
+          refreshTimer = setInterval(loadDashboard, 4000);
+        } else {
+          statusEl.style.color = '#dc2626';
+          statusEl.innerText = data.message || `Server returned status ${res.status}`;
+        }
+      } catch (err) {
+        statusEl.style.color = '#dc2626';
+        statusEl.innerText = 'Connection Error: Make sure python app.py is running! (' + err.message + ')';
+      }
+    }
+
+    function logout() {
+      clearInterval(refreshTimer);
+      currentUser = null;
+      document.getElementById('dashboardScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    async function saveStudent(e) {
+      e.preventDefault();
+      const payload = {
+        rfid: document.getElementById('sRfid').value,
+        name: document.getElementById('sName').value,
+        age: document.getElementById('sAge').value,
+        heightCm: document.getElementById('sHeight').value,
+        weightKg: document.getElementById('sWeight').value
+      };
+      await fetch('/api/students', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      e.target.reset();
+      loadDashboard();
+    }
+
+    async function loadDashboard() {
+      const res = await fetch('/api/dashboard');
+      const data = await res.json();
+
+      const alertsSec = document.getElementById('alertsSection');
+      const alertsList = document.getElementById('alertsList');
+      if (data.alerts.length > 0) {
+        alertsSec.classList.remove('hidden');
+        alertsList.innerHTML = data.alerts.map(a => `
+          <div class="alert-item">
+            <span><strong>${a.student_name}</strong> (${a.rfid}): ${a.reason}</span>
+            <span>${a.timestamp}</span>
+          </div>
+        `).join('');
+      } else {
+        alertsSec.classList.add('hidden');
+      }
+
+      document.getElementById('studentsTable').innerHTML = data.students.map(s => `
+        <tr>
+          <td><code>${s.rfid}</code></td>
+          <td><strong>${s.name}</strong></td>
+          <td>${s.age} yrs</td>
+          <td>${s.height_cm} cm / ${s.weight_kg} kg</td>
+          <td>${s.last_measured_month}</td>
+          <td style="color:#059669; font-weight:700">${s.required_calories} kcal</td>
+          <td style="color:#2563eb; font-weight:700">${s.required_grams} g</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('logsTable').innerHTML = data.mealLogs.map(l => {
+        const badgeClass = l.status.includes('PASS') ? 'pass' : (l.status.includes('WARNING') ? 'warn' : 'pending');
+        const imgHtml = l.image_path ? `<img src="${l.image_path}" class="meal-thumb">` : 'No Photo';
+        return `
+          <tr>
+            <td>${imgHtml}</td>
+            <td><strong>${l.student_name}</strong><br><small>${l.rfid}</small></td>
+            <td><strong style="color:#059669">${l.food_quality}</strong><br><small>${l.nutrition_summary}</small></td>
+            <td>${l.served_grams} g (${l.estimated_calories} kcal)</td>
+            <td>${l.remaining_grams !== null ? l.remaining_grams + ' g' : '-'}</td>
+            <td><strong>${l.percent_eaten !== null ? l.percent_eaten + '%' : '-'}</strong></td>
+            <td><span class="badge ${badgeClass}">${l.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+  </script>
+</body>
+</html>
